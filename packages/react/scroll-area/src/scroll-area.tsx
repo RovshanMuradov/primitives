@@ -179,6 +179,14 @@ const ScrollAreaViewport = /* @__PURE__ */ React.forwardRef<
     const context = useScrollAreaContext(VIEWPORT_NAME, __scopeScrollArea);
     const ref = React.useRef<ScrollAreaViewportElement>(null);
     const composedRefs = useComposedRefs(forwardedRef, ref, context.onViewportChange);
+    const contentStyle: React.CSSProperties | undefined =
+      context.scrollbarYEnabled &&
+      !context.scrollbarXEnabled &&
+      !props.asChild &&
+      props.style?.overflowX === undefined &&
+      props.style?.overflow === undefined
+        ? { width: '100%', tableLayout: 'fixed' }
+        : undefined;
 
     // `Slot` can only redirect props onto a single element, so `asChild` can
     // only reach the consumer's element when `children` is one.
@@ -238,6 +246,7 @@ const ScrollAreaViewport = /* @__PURE__ */ React.forwardRef<
             <Slottable child={children}>
               {(slottable) => (
                 <ScrollAreaContent
+                  style={contentStyle}
                   // @ts-expect-error
                   __scopeScrollArea={__scopeScrollArea}
                 >
@@ -252,6 +261,7 @@ const ScrollAreaViewport = /* @__PURE__ */ React.forwardRef<
             // patch update.
             <Slottable>
               <ScrollAreaContent
+                style={contentStyle}
                 // @ts-expect-error
                 __scopeScrollArea={__scopeScrollArea}
               >
