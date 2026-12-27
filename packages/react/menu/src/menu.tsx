@@ -728,6 +728,7 @@ const MenuContentImpl = /* @__PURE__ */ React.forwardRef<
             >
               <DismissableLayer
                 asChild
+                disableEscapeKeyDown={!context.open}
                 disableOutsidePointerEvents={disableOutsidePointerEvents}
                 onEscapeKeyDown={onEscapeKeyDown}
                 onPointerDownOutside={onPointerDownOutside}
