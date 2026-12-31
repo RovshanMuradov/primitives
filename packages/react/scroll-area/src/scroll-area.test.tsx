@@ -515,6 +515,109 @@ describe('ScrollArea.Viewport', () => {
     fireEvent.click(viewport);
     expect(onClick).toHaveBeenCalled();
   });
+
+  it('constrains the implicit content width when only a vertical scrollbar is enabled', () => {
+    const single = render(
+      <ScrollArea.Root type="always">
+        <ScrollArea.Viewport data-testid="viewport">
+          <div>Long content</div>
+        </ScrollArea.Viewport>
+        <ScrollArea.Scrollbar orientation="vertical" />
+      </ScrollArea.Root>,
+    );
+
+    const singleContent = screen.getByTestId('viewport').firstElementChild as HTMLElement;
+    expect(singleContent).toHaveStyle({
+      display: 'table',
+      minWidth: '100%',
+      width: '100%',
+      tableLayout: 'fixed',
+    });
+    single.unmount();
+
+    render(
+      <ScrollArea.Root type="always">
+        <ScrollArea.Viewport data-testid="viewport">
+          <div>First</div>
+          <div>Second</div>
+        </ScrollArea.Viewport>
+        <ScrollArea.Scrollbar orientation="vertical" />
+      </ScrollArea.Root>,
+    );
+
+    const multiContent = screen.getByTestId('viewport').firstElementChild as HTMLElement;
+    expect(multiContent).toHaveStyle({
+      display: 'table',
+      minWidth: '100%',
+      width: '100%',
+      tableLayout: 'fixed',
+    });
+  });
+
+  it('preserves intrinsic implicit content sizing when horizontal scrolling, asChild, or overflow overrides apply', () => {
+    const both = render(
+      <ScrollArea.Root type="always">
+        <ScrollArea.Viewport data-testid="viewport">Content</ScrollArea.Viewport>
+        <ScrollArea.Scrollbar orientation="vertical" />
+        <ScrollArea.Scrollbar orientation="horizontal" />
+      </ScrollArea.Root>,
+    );
+    let content = screen.getByTestId('viewport').firstElementChild as HTMLElement;
+    expect(content.style.width).toBe('');
+    expect(content.style.tableLayout).toBe('');
+    both.unmount();
+
+    const overflowOverride = render(
+      <ScrollArea.Root type="always">
+        <ScrollArea.Viewport data-testid="viewport" style={{ overflowX: 'auto' }}>
+          Content
+        </ScrollArea.Viewport>
+        <ScrollArea.Scrollbar orientation="vertical" />
+      </ScrollArea.Root>,
+    );
+    content = screen.getByTestId('viewport').firstElementChild as HTMLElement;
+    expect(content.style.width).toBe('');
+    expect(content.style.tableLayout).toBe('');
+    overflowOverride.unmount();
+
+    const overflowShorthandOverride = render(
+      <ScrollArea.Root type="always">
+        <ScrollArea.Viewport data-testid="viewport" style={{ overflow: 'auto' }}>
+          Content
+        </ScrollArea.Viewport>
+        <ScrollArea.Scrollbar orientation="vertical" />
+      </ScrollArea.Root>,
+    );
+    content = screen.getByTestId('viewport').firstElementChild as HTMLElement;
+    expect(content.style.width).toBe('');
+    expect(content.style.tableLayout).toBe('');
+    overflowShorthandOverride.unmount();
+
+    const slotted = render(
+      <ScrollArea.Root type="always">
+        <ScrollArea.Viewport asChild data-testid="viewport">
+          <div>Content</div>
+        </ScrollArea.Viewport>
+        <ScrollArea.Scrollbar orientation="vertical" />
+      </ScrollArea.Root>,
+    );
+    content = screen.getByTestId('viewport').firstElementChild as HTMLElement;
+    expect(content.style.width).toBe('');
+    expect(content.style.tableLayout).toBe('');
+    slotted.unmount();
+
+    render(
+      <ScrollArea.Root type="always">
+        <ScrollArea.Viewport disableImplicitContentElement data-testid="viewport">
+          <ScrollArea.Content data-testid="explicit-content">Content</ScrollArea.Content>
+        </ScrollArea.Viewport>
+        <ScrollArea.Scrollbar orientation="vertical" />
+      </ScrollArea.Root>,
+    );
+    content = screen.getByTestId('explicit-content');
+    expect(content.style.width).toBe('');
+    expect(content.style.tableLayout).toBe('');
+  });
 });
 
 describe('ScrollArea.Content', () => {
