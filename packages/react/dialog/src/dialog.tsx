@@ -608,7 +608,10 @@ const DialogContentNonModal = /* @__PURE__ */ React.forwardRef<
 type DialogContentImplElement = React.ComponentRef<typeof DismissableLayer>;
 type DismissableLayerProps = React.ComponentPropsWithoutRef<typeof DismissableLayer>;
 type FocusScopeProps = React.ComponentPropsWithoutRef<typeof FocusScope>;
-interface DialogContentImplProps extends Omit<DismissableLayerProps, 'onDismiss'> {
+interface DialogContentImplProps extends Omit<
+  DismissableLayerProps,
+  'onDismiss' | 'disableEscapeKeyDown'
+> {
   /**
    * When `true`, focus cannot escape the `Content` via keyboard,
    * pointer, or a programmatic focus.

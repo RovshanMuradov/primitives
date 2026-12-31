@@ -1,5 +1,6 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
+import { flushSync } from 'react-dom';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { assertStableComposedRef } from '@repo/test-utils/ref-stability';
@@ -1094,6 +1095,56 @@ describe('DismissableLayer', () => {
 
     // With the child gone, the next Escape dismisses the parent.
     fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onParentDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes Escape to the parent layer when the top layer disables Escape', () => {
+    const onParentDismiss = vi.fn();
+    const onChildDismiss = vi.fn();
+    const onChildEscape = vi.fn();
+
+    function Test() {
+      const [childOpen, setChildOpen] = React.useState(true);
+      return (
+        <>
+          <DismissableLayer.Root onDismiss={onParentDismiss}>
+            <DismissableLayer.Root
+              disableEscapeKeyDown={!childOpen}
+              onEscapeKeyDown={onChildEscape}
+              onDismiss={() => {
+                onChildDismiss();
+                flushSync(() => setChildOpen(false));
+              }}
+            >
+              <button type="button">child</button>
+            </DismissableLayer.Root>
+          </DismissableLayer.Root>
+          <button type="button" onClick={() => setChildOpen(true)}>
+            reopen child
+          </button>
+        </>
+      );
+    }
+
+    render(<Test />);
+
+    // First Escape closes only the child, even when it disables Escape synchronously
+    // inside the same keydown dispatch while both layers mounted together.
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onChildDismiss).toHaveBeenCalledTimes(1);
+    expect(onChildEscape).toHaveBeenCalledTimes(1);
+    expect(onParentDismiss).not.toHaveBeenCalled();
+
+    // Second Escape reaches the parent while the closed child stays mounted.
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onChildDismiss).toHaveBeenCalledTimes(1);
+    expect(onChildEscape).toHaveBeenCalledTimes(1);
+    expect(onParentDismiss).toHaveBeenCalledTimes(1);
+
+    // Reopening the child restores its Escape handling above the parent.
+    fireEvent.click(screen.getByText('reopen child'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onChildDismiss).toHaveBeenCalledTimes(2);
     expect(onParentDismiss).toHaveBeenCalledTimes(1);
   });
 });

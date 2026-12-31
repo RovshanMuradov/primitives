@@ -1781,6 +1781,101 @@ describe('reopening while content is still mounted', () => {
     await waitForPointerDownListener();
     expect(trigger).toHaveFocus();
   });
+
+  it('does not intercept Escape while a closed menu remains mounted', async () => {
+    const onEscapeKeyDown = vi.fn();
+
+    render(
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger>{TRIGGER_TEXT}</DropdownMenu.Trigger>
+        <DropdownMenu.Portal forceMount>
+          <DropdownMenu.Content forceMount onEscapeKeyDown={onEscapeKeyDown}>
+            <DropdownMenu.Item>First</DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>,
+    );
+
+    const trigger = screen.getByText(TRIGGER_TEXT);
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    const first = await waitFor(() => screen.getByText('First'));
+    await waitFor(() => expect(first).toHaveFocus());
+
+    fireEvent.keyDown(first, { key: 'Escape' });
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    expect(onEscapeKeyDown).toHaveBeenCalledTimes(1);
+
+    const secondEscape = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      document.dispatchEvent(secondEscape);
+    });
+    expect(onEscapeKeyDown).toHaveBeenCalledTimes(1);
+    expect(secondEscape.defaultPrevented).toBe(false);
+  });
+
+  it('lets Escape reach the parent menu while a closed submenu remains mounted', async () => {
+    const onParentEscape = vi.fn();
+    const onSubEscape = vi.fn();
+
+    function SubmenuExitTest() {
+      const [subOpen, setSubOpen] = React.useState(false);
+      const [keepSubMounted, setKeepSubMounted] = React.useState(false);
+
+      return (
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger>{TRIGGER_TEXT}</DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content onEscapeKeyDown={onParentEscape}>
+              <DropdownMenu.Sub
+                open={subOpen}
+                onOpenChange={(open) => {
+                  if (open) {
+                    setKeepSubMounted(true);
+                  }
+                  setSubOpen(open);
+                }}
+              >
+                <DropdownMenu.SubTrigger>{SUB_TRIGGER_TEXT}</DropdownMenu.SubTrigger>
+                <DropdownMenu.Portal forceMount={keepSubMounted || undefined}>
+                  <DropdownMenu.SubContent
+                    forceMount={keepSubMounted || undefined}
+                    onEscapeKeyDown={onSubEscape}
+                  >
+                    <DropdownMenu.Item>{SUB_ITEM_TEXT}</DropdownMenu.Item>
+                  </DropdownMenu.SubContent>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Sub>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      );
+    }
+
+    render(<SubmenuExitTest />);
+
+    const trigger = screen.getByText(TRIGGER_TEXT);
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    const subTrigger = await waitFor(() => screen.getByText(SUB_TRIGGER_TEXT));
+    await waitFor(() => expect(subTrigger).toHaveFocus());
+
+    fireEvent.keyDown(subTrigger, { key: 'ArrowRight' });
+    const subItem = await waitFor(() => screen.getByText(SUB_ITEM_TEXT));
+    await waitFor(() => expect(subTrigger).toHaveAttribute('aria-expanded', 'true'));
+
+    fireEvent.keyDown(subItem, { key: 'ArrowLeft' });
+    await waitFor(() => expect(subTrigger).toHaveAttribute('aria-expanded', 'false'));
+
+    fireEvent.keyDown(subTrigger, { key: 'Escape' });
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    expect(onSubEscape).not.toHaveBeenCalled();
+    expect(onParentEscape).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('given a DropdownMenu rendered in another window', () => {
