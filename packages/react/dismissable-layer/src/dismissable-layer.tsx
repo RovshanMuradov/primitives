@@ -72,6 +72,8 @@ let originalBodyPointerEvents: string;
 
 const DismissableLayerContext = React.createContext({
   layers: new Set<DismissableLayerElement>(),
+  isEscapeDisabled: new WeakMap<DismissableLayerElement, () => boolean>(),
+  handledEscapeEvents: new WeakSet<KeyboardEvent>(),
   layersWithOutsidePointerEventsDisabled: new Set<DismissableLayerElement>(),
   branches: new Set<DismissableLayerBranchElement>(),
   inertCallbacks: new Map<DismissableLayerElement, (nodes: Set<Element>) => void>(),
@@ -98,6 +100,11 @@ const ParentLayerContext = React.createContext<ParentLayerRef | null>(null);
 type DismissableLayerElement = React.ComponentRef<typeof Primitive.div>;
 type PrimitiveDivProps = React.ComponentPropsWithoutRef<typeof Primitive.div>;
 interface DismissableLayerProps extends PrimitiveDivProps {
+  /**
+   * When `true`, Escape key presses will be ignored by this layer and allowed
+   * to reach the highest remaining active layer below it.
+   */
+  disableEscapeKeyDown?: boolean | undefined;
   /**
    * When `true`, hover/focus/click interactions will be disabled on elements outside
    * the `DismissableLayer`. Users will need to click twice on outside elements to
@@ -150,6 +157,7 @@ const DismissableLayer = /* @__PURE__ */ React.forwardRef<
   // blank line to reduce diff noise
   function DismissableLayer(props: ScopedProps<DismissableLayerProps>, forwardedRef) {
     const {
+      disableEscapeKeyDown = false,
       disableOutsidePointerEvents = false,
       deferPointerDownOutside = false,
       onEscapeKeyDown,
@@ -254,8 +262,13 @@ const DismissableLayer = /* @__PURE__ */ React.forwardRef<
     //
     // - https://github.com/radix-ui/primitives/issues/4014
     // - https://github.com/react/react/pull/34831
+    const isEscapeDisabled = useCallbackRef(() => disableEscapeKeyDown);
     const handleKeyDown = useCallbackRef((event: KeyboardEvent) => {
-      if (event.key !== 'Escape') {
+      if (
+        event.key !== 'Escape' ||
+        disableEscapeKeyDown ||
+        context.handledEscapeEvents.has(event)
+      ) {
         return;
       }
 
@@ -273,12 +286,17 @@ const DismissableLayer = /* @__PURE__ */ React.forwardRef<
       // own registration, leaving the render-time index stale (-1), so an
       // Escape in that window would otherwise be ignored entirely.
       // See https://github.com/radix-ui/primitives/issues/4253
-      const activeLayers = Array.from(context.layers);
-      const isHighestLayer = node != null && activeLayers[activeLayers.length - 1] === node;
-      if (!isHighestLayer) {
+      let highestActiveLayer: DismissableLayerElement | undefined;
+      for (const layer of context.layers) {
+        if (!context.isEscapeDisabled.get(layer)?.()) {
+          highestActiveLayer = layer;
+        }
+      }
+      if (!node || highestActiveLayer !== node) {
         return;
       }
 
+      context.handledEscapeEvents.add(event);
       onEscapeKeyDown?.(event);
       if (!event.defaultPrevented && onDismiss) {
         event.preventDefault();
@@ -319,6 +337,7 @@ const DismissableLayer = /* @__PURE__ */ React.forwardRef<
         context.layersWithOutsidePointerEventsDisabled.add(node);
         context.inertCallbacks.set(node, onInertElementsAdded);
       }
+      context.isEscapeDisabled.set(node, isEscapeDisabled);
       addLayer(context, node, parentLayerRef);
       dispatchUpdate();
       return () => {
@@ -343,6 +362,7 @@ const DismissableLayer = /* @__PURE__ */ React.forwardRef<
       node,
       ownerDocument,
       disableOutsidePointerEvents,
+      isEscapeDisabled,
       context,
       parentLayerRef,
       onInertElementsAdded,
@@ -362,6 +382,7 @@ const DismissableLayer = /* @__PURE__ */ React.forwardRef<
           return;
         }
         context.layers.delete(node);
+        context.isEscapeDisabled.delete(node);
         context.layersWithOutsidePointerEventsDisabled.delete(node);
         context.parentLayerRefs.delete(node);
         context.inertCallbacks.delete(node);

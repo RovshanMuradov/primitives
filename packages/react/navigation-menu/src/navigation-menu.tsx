@@ -1103,7 +1103,10 @@ interface NavigationMenuContentImplPrivateProps {
 }
 interface NavigationMenuContentImplProps
   extends
-    Omit<DismissableLayerProps, 'onDismiss' | 'disableOutsidePointerEvents'>,
+    Omit<
+      DismissableLayerProps,
+      'onDismiss' | 'disableOutsidePointerEvents' | 'disableEscapeKeyDown'
+    >,
     NavigationMenuContentImplPrivateProps {}
 
 const NavigationMenuContentImpl = /* @__PURE__ */ React.forwardRef<

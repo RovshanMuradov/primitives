@@ -714,7 +714,9 @@ type FocusScopeProps = React.ComponentPropsWithoutRef<typeof FocusScope>;
 type DismissableLayerProps = React.ComponentPropsWithoutRef<typeof DismissableLayer>;
 type PopperContentProps = React.ComponentPropsWithoutRef<typeof PopperPrimitive.Content>;
 interface PopoverContentImplProps
-  extends Omit<PopperContentProps, 'onPlaced'>, Omit<DismissableLayerProps, 'onDismiss'> {
+  extends
+    Omit<PopperContentProps, 'onPlaced'>,
+    Omit<DismissableLayerProps, 'onDismiss' | 'disableEscapeKeyDown'> {
   /**
    * Whether focus should be trapped within the `Popover`
    * (default: false)
