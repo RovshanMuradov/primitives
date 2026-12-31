@@ -131,7 +131,10 @@ function usePresence(present: boolean) {
         const currentAnimationName = getAnimationName(stylesRef.current);
         // The event.animationName is unescaped for CSS syntax,
         // so we need to escape it to compare with the animationName computed from the style.
-        const isCurrentAnimation = currentAnimationName.includes(CSS.escape(event.animationName));
+        const isCurrentAnimation = hasAnimationName(
+          currentAnimationName,
+          CSS.escape(event.animationName),
+        );
         if (event.target === node && isCurrentAnimation) {
           // With React 18 concurrency this update is applied a frame after the
           // animation ends, creating a flash of visible content. By setting the
@@ -287,6 +290,32 @@ function useStableComposedRefs<T>(...refs: PossibleRef<T>[]): React.RefCallback<
 
 function getAnimationName(styles: CSSStyleDeclaration | null) {
   return styles?.animationName || 'none';
+}
+
+function hasAnimationName(names: string, name: string) {
+  let start = 0;
+  let end = 0;
+  for (let index = 0; index < names.length; index++) {
+    const char = names[index];
+    if (char === '\\') {
+      index = Math.min(index + 1, names.length - 1);
+      end = index + 1;
+    } else if (char === ',') {
+      if (names.slice(start, end) === name) {
+        return true;
+      }
+      start = index + 1;
+      end = start;
+    } else if (char === ' ' || char === '\t' || char === '\n' || char === '\f' || char === '\r') {
+      if (index === start) {
+        start++;
+        end = start;
+      }
+    } else {
+      end = index + 1;
+    }
+  }
+  return names.slice(start, end) === name;
 }
 
 // Before React 19 accessing `element.props.ref` will throw a warning and suggest using `element.ref`

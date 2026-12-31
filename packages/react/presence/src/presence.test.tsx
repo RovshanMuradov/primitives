@@ -298,6 +298,118 @@ describe('exit animation', () => {
     expect(screen.getByTestId('content')).toBe(content);
     expect(content.style.animationFillMode).toBe('backwards');
   });
+
+  it('ignores animationcancel when its name is a substring of the exit animation', () => {
+    function Test({ present }: { present: boolean }) {
+      return (
+        <Presence present={present}>
+          <div data-testid="content" style={{ animationName: present ? 'fade' : 'fade-out' }} />
+        </Presence>
+      );
+    }
+
+    const { rerender } = render(<Test present />);
+    rerender(<Test present={false} />);
+    const content = screen.getByTestId('content');
+
+    act(() => {
+      content.dispatchEvent(Object.assign(new Event('animationcancel'), { animationName: 'fade' }));
+    });
+    expect(screen.getByTestId('content')).toBe(content);
+
+    act(() => {
+      content.dispatchEvent(
+        Object.assign(new Event('animationend'), { animationName: 'fade-out' }),
+      );
+    });
+    expect(screen.queryByTestId('content')).toBeNull();
+  });
+
+  it('matches whole names across comma-separated animation lists', () => {
+    function Test({ present }: { present: boolean }) {
+      return (
+        <Presence present={present}>
+          <div
+            data-testid="content"
+            style={{ animationName: present ? 'enter' : 'slide-out , fade-out ' }}
+          />
+        </Presence>
+      );
+    }
+
+    const { rerender } = render(<Test present />);
+    rerender(<Test present={false} />);
+    const content = screen.getByTestId('content');
+
+    act(() => {
+      content.dispatchEvent(Object.assign(new Event('animationcancel'), { animationName: 'fade' }));
+    });
+    expect(screen.getByTestId('content')).toBe(content);
+
+    act(() => {
+      content.dispatchEvent(
+        Object.assign(new Event('animationend'), { animationName: 'slide-out' }),
+      );
+    });
+    expect(screen.queryByTestId('content')).toBeNull();
+  });
+
+  it('matches escaped commas and spaces in animation names', () => {
+    let animationName = 'enter';
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      () =>
+        ({
+          get animationName() {
+            return animationName;
+          },
+          display: 'block',
+        }) as CSSStyleDeclaration,
+    );
+
+    function Test({ present }: { present: boolean }) {
+      return (
+        <Presence present={present}>
+          <div data-testid="content" />
+        </Presence>
+      );
+    }
+
+    const first = render(<Test present />);
+    animationName = 'fade\\,out, slide\\ out';
+    first.rerender(<Test present={false} />);
+    const firstContent = screen.getByTestId('content');
+
+    act(() => {
+      firstContent.dispatchEvent(
+        Object.assign(new Event('animationcancel'), { animationName: 'fade' }),
+      );
+      firstContent.dispatchEvent(
+        Object.assign(new Event('animationcancel'), { animationName: 'out' }),
+      );
+    });
+    expect(screen.getByTestId('content')).toBe(firstContent);
+
+    act(() => {
+      firstContent.dispatchEvent(
+        Object.assign(new Event('animationend'), { animationName: 'fade,out' }),
+      );
+    });
+    expect(screen.queryByTestId('content')).toBeNull();
+    first.unmount();
+
+    animationName = 'enter';
+    const second = render(<Test present />);
+    animationName = 'fade\\,out, slide\\ out';
+    second.rerender(<Test present={false} />);
+    const secondContent = screen.getByTestId('content');
+
+    act(() => {
+      secondContent.dispatchEvent(
+        Object.assign(new Event('animationend'), { animationName: 'slide out' }),
+      );
+    });
+    expect(screen.queryByTestId('content')).toBeNull();
+  });
 });
 
 describe('render function children', () => {
