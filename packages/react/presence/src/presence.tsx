@@ -129,9 +129,7 @@ function usePresence(present: boolean) {
        */
       const handleAnimationEnd = (event: AnimationEvent) => {
         const currentAnimationName = getAnimationName(stylesRef.current);
-        // The event.animationName is unescaped for CSS syntax,
-        // so we need to escape it to compare with the animationName computed from the style.
-        const isCurrentAnimation = currentAnimationName.includes(CSS.escape(event.animationName));
+        const isCurrentAnimation = hasAnimationName(currentAnimationName, event.animationName);
         if (event.target === node && isCurrentAnimation) {
           // With React 18 concurrency this update is applied a frame after the
           // animation ends, creating a flash of visible content. By setting the
@@ -287,6 +285,62 @@ function useStableComposedRefs<T>(...refs: PossibleRef<T>[]): React.RefCallback<
 
 function getAnimationName(styles: CSSStyleDeclaration | null) {
   return styles?.animationName || 'none';
+}
+
+const CSS_ESCAPE_RE = /\\(?:([0-9a-fA-F]{1,6})(?:\r\n|[ \t\n\f\r])?|([\s\S]))/g;
+
+function unescapeCssName(raw: string) {
+  return raw.replace(CSS_ESCAPE_RE, (_, hex?: string, char?: string) => {
+    if (!hex) return char!;
+    const codePoint = Number.parseInt(hex, 16);
+    return codePoint === 0 || codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff)
+      ? '\uFFFD'
+      : String.fromCodePoint(codePoint);
+  });
+}
+
+function hasAnimationName(names: string, target: string) {
+  let start = 0;
+  let end = 0;
+  let quote: '"' | "'" | null = null;
+
+  const matchesToken = (tokenStart: number, tokenEnd: number) => {
+    const raw = names.slice(tokenStart, tokenEnd);
+    if (!raw) return false;
+    const first = raw[0];
+    if ((first === '"' || first === "'") && raw.length >= 2 && raw[raw.length - 1] === first) {
+      return unescapeCssName(raw.slice(1, -1)) === target;
+    }
+    const unescaped = unescapeCssName(raw);
+    return unescaped.toLowerCase() !== 'none' && unescaped === target;
+  };
+
+  for (let index = 0; index < names.length; index++) {
+    const char = names[index]!;
+    if (char === '\\') {
+      index = Math.min(index + 1, names.length - 1);
+      end = index + 1;
+    } else if (quote !== null) {
+      if (char === quote) quote = null;
+      end = index + 1;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+      end = index + 1;
+    } else if (char === ',') {
+      if (matchesToken(start, end)) return true;
+      start = index + 1;
+      end = start;
+    } else if (char === ' ' || char === '\t' || char === '\n' || char === '\f' || char === '\r') {
+      if (index === start) {
+        start++;
+        end = start;
+      }
+    } else {
+      end = index + 1;
+    }
+  }
+
+  return quote === null && matchesToken(start, end);
 }
 
 // Before React 19 accessing `element.props.ref` will throw a warning and suggest using `element.ref`
