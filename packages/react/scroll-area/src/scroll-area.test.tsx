@@ -593,6 +593,35 @@ describe('ScrollArea.Viewport', () => {
     expect(content.style.tableLayout).toBe('');
     overflowShorthandOverride.unmount();
 
+    const styleEl = document.createElement('style');
+    styleEl.textContent = '.force-horizontal { overflow-x: auto !important; }';
+    document.head.appendChild(styleEl);
+    try {
+      const classOverride = render(
+        <ScrollArea.Root type="always">
+          <ScrollArea.Viewport data-testid="viewport" className="force-horizontal">
+            Content
+          </ScrollArea.Viewport>
+          <ScrollArea.Scrollbar orientation="vertical" />
+        </ScrollArea.Root>,
+      );
+      content = screen.getByTestId('viewport').firstElementChild as HTMLElement;
+      expect(content.style.width).toBe('');
+      expect(content.style.tableLayout).toBe('');
+
+      classOverride.rerender(
+        <ScrollArea.Root type="always">
+          <ScrollArea.Viewport data-testid="viewport">Content</ScrollArea.Viewport>
+          <ScrollArea.Scrollbar orientation="vertical" />
+        </ScrollArea.Root>,
+      );
+      content = screen.getByTestId('viewport').firstElementChild as HTMLElement;
+      expect(content).toHaveStyle({ width: '100%', tableLayout: 'fixed' });
+      classOverride.unmount();
+    } finally {
+      styleEl.remove();
+    }
+
     const slotted = render(
       <ScrollArea.Root type="always">
         <ScrollArea.Viewport asChild data-testid="viewport">

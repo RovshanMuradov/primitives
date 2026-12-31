@@ -179,12 +179,27 @@ const ScrollAreaViewport = /* @__PURE__ */ React.forwardRef<
     const context = useScrollAreaContext(VIEWPORT_NAME, __scopeScrollArea);
     const ref = React.useRef<ScrollAreaViewportElement>(null);
     const composedRefs = useComposedRefs(forwardedRef, ref, context.onViewportChange);
-    const contentStyle: React.CSSProperties | undefined =
+    const mayConstrainContentWidth =
       context.scrollbarYEnabled &&
       !context.scrollbarXEnabled &&
       !props.asChild &&
+      !disableImplicitContentElement &&
       props.style?.overflowX === undefined &&
-      props.style?.overflow === undefined
+      props.style?.overflow === undefined;
+    const [hasHorizontalOverflow, setHasHorizontalOverflow] = React.useState(false);
+
+    useLayoutEffect(() => {
+      const viewport = ref.current;
+      if (!mayConstrainContentWidth || !viewport) {
+        setHasHorizontalOverflow(false);
+        return;
+      }
+      const { overflowX } = getOwnerWindow(viewport).getComputedStyle(viewport);
+      setHasHorizontalOverflow(overflowX !== '' && overflowX !== 'hidden' && overflowX !== 'clip');
+    }, [mayConstrainContentWidth, props.className, props.id]);
+
+    const contentStyle: React.CSSProperties | undefined =
+      mayConstrainContentWidth && !hasHorizontalOverflow
         ? { width: '100%', tableLayout: 'fixed' }
         : undefined;
 
