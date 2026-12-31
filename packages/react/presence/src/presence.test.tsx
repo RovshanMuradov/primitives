@@ -410,6 +410,86 @@ describe('exit animation', () => {
     });
     expect(screen.queryByTestId('content')).toBeNull();
   });
+
+  it('matches quoted string animation names such as "none" without matching unquoted none', () => {
+    let animationName = 'enter';
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      () =>
+        ({
+          get animationName() {
+            return animationName;
+          },
+          display: 'block',
+        }) as CSSStyleDeclaration,
+    );
+
+    function Test({ present }: { present: boolean }) {
+      return (
+        <Presence present={present}>
+          <div data-testid="content" />
+        </Presence>
+      );
+    }
+
+    // Quoted `"none"` is a valid CSS <keyframes-name>; event.animationName is unquoted "none".
+    const first = render(<Test present />);
+    animationName = '"none"';
+    first.rerender(<Test present={false} />);
+    const firstContent = screen.getByTestId('content');
+
+    act(() => {
+      firstContent.dispatchEvent(
+        Object.assign(new Event('animationend'), { animationName: 'none' }),
+      );
+    });
+    expect(screen.queryByTestId('content')).toBeNull();
+    first.unmount();
+
+    // Unquoted `none` (or escaped keyword `n\6f ne`) does not match an event named "none".
+    for (const nonAnimation of ['none, fade-out', 'n\\6f ne, fade-out']) {
+      animationName = 'enter';
+      const view = render(<Test present />);
+      animationName = nonAnimation;
+      view.rerender(<Test present={false} />);
+      const el = screen.getByTestId('content');
+
+      act(() => {
+        el.dispatchEvent(Object.assign(new Event('animationcancel'), { animationName: 'none' }));
+      });
+      expect(screen.getByTestId('content')).toBe(el);
+
+      act(() => {
+        el.dispatchEvent(Object.assign(new Event('animationend'), { animationName: 'fade-out' }));
+      });
+      expect(screen.queryByTestId('content')).toBeNull();
+      view.unmount();
+    }
+
+    // Quoted strings with commas, escaped quotes/backslashes, and CSS hex escapes.
+    for (const [computedName, eventName] of [
+      ['"fade,out", "a\\"b", \\31 23', 'fade,out'],
+      ['"fade,out", "a\\"b", \\31 23', 'a"b'],
+      ['"fade,out", "a\\"b", \\31 23', '123'],
+      ['"a\\\\", fade-out', 'a\\'],
+    ] as const) {
+      animationName = 'enter';
+      const view = render(<Test present />);
+      animationName = computedName;
+      view.rerender(<Test present={false} />);
+      const el = screen.getByTestId('content');
+
+      act(() => {
+        el.dispatchEvent(Object.assign(new Event('animationcancel'), { animationName: 'fade' }));
+      });
+      expect(screen.getByTestId('content')).toBe(el);
+
+      act(() => {
+        el.dispatchEvent(Object.assign(new Event('animationend'), { animationName: eventName }));
+      });
+      expect(screen.queryByTestId('content')).toBeNull();
+      view.unmount();
+    }
+  });
 });
 
 describe('render function children', () => {
